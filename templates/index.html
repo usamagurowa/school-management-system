@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduPulse — School Management Dashboard (Flask + MySQL)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <!-- ================= AUTHENTICATION SCREEN ================= -->
+  <section class="auth-screen" id="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-badge">EP</div>
+        <div>
+          <h1>EduPulse</h1>
+          <p>School Management System &middot; Flask + MySQL</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-mode="login">Sign In</button>
+        <button type="button" class="auth-tab" data-auth-mode="register">Create Staff Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="form-stack">
+        <div class="field">
+          <label for="login-email">Staff Email</label>
+          <input type="email" id="login-email" placeholder="admin@edupulse.edu" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" placeholder="Enter your password" required />
+        </div>
+        <p class="form-error hidden" id="login-error"></p>
+        <button type="submit" class="btn-primary btn-full">Sign In to Dashboard</button>
+        <button type="button" class="btn-ghost btn-full" id="fill-demo-btn">
+          Use Demo Admin (admin@edupulse.edu / admin123)
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="form-stack hidden">
+        <div class="field">
+          <label for="reg-name">Full Name</label>
+          <input type="text" id="reg-name" placeholder="e.g. Usama Hassan" required />
+        </div>
+        <div class="field">
+          <label for="reg-email">Staff Email</label>
+          <input type="email" id="reg-email" placeholder="staff@edupulse.edu" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="reg-password">Password (6+ chars)</label>
+            <input type="password" id="reg-password" minlength="6" placeholder="••••••" required />
+          </div>
+          <div class="field">
+            <label for="reg-role">Role</label>
+            <select id="reg-role">
+              <option value="admin">Admin</option>
+              <option value="registrar" selected>Registrar</option>
+              <option value="lecturer">Lecturer</option>
+            </select>
+          </div>
+        </div>
+        <p class="form-error hidden" id="register-error"></p>
+        <button type="submit" class="btn-primary btn-full">Create Account &amp; Sign In</button>
+      </form>
+
+      <div class="auth-footer">
+        <span class="db-chip" id="auth-db-chip">Connecting to database...</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MAIN DASHBOARD SHELL ================= -->
+  <div class="app-shell hidden" id="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <div class="brand-badge">EP</div>
+          <div>
+            <span class="brand-title">EduPulse</span>
+            <span class="brand-sub">Academic Portal</span>
+          </div>
+        </div>
+
+        <nav class="side-nav" aria-label="Dashboard sections">
+          <button type="button" class="nav-item active" data-view="overview">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+              <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+              <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+            </svg>
+            <span>Overview</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="students">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span>Students</span>
+            <span class="nav-count" id="nav-students-count">0</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="courses">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <span>Courses</span>
+            <span class="nav-count" id="nav-courses-count">0</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="enrollments">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+              <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+            </svg>
+            <span>Enrollments</span>
+            <span class="nav-count" id="nav-enrollments-count">0</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="departments">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"></path>
+            </svg>
+            <span>Departments</span>
+            <span class="nav-count" id="nav-depts-count">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="db-status" id="db-status-pill">
+          <span class="dot"></span>
+          <div>
+            <strong id="db-engine-label">MySQL</strong>
+            <span id="db-name-label">school_portal_db</span>
+          </div>
+        </div>
+
+        <div class="user-card">
+          <div class="user-info">
+            <strong id="staff-name">Admin</strong>
+            <span id="staff-role">admin</span>
+          </div>
+          <button type="button" class="mini-btn danger" id="logout-btn">Sign Out</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="sidebar-overlay hidden" id="sidebar-overlay"></div>
+
+    <!-- Workspace -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn mobile-only" id="menu-btn" aria-label="Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+          </button>
+          <div>
+            <h2 class="view-title" id="view-title">Academic Overview</h2>
+            <p class="view-subtitle" id="view-subtitle">Relational records powered by Flask &amp; SQL JOINs</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <label class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="search" id="global-search" placeholder="Search matric, student, course..." />
+          </label>
+          <button type="button" class="btn-secondary" id="quick-enroll-btn">+ Enroll</button>
+          <button type="button" class="btn-primary" id="quick-student-btn">+ Add Student</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- KPI Cards -->
+        <section class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">Total Students</span>
+            <div class="kpi-value" id="kpi-students">0</div>
+            <span class="kpi-sub" id="kpi-active-students">0 active standing</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Average GPA</span>
+            <div class="kpi-value accent-sky" id="kpi-gpa">0.00</div>
+            <span class="kpi-sub">5.00 grading scale</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Active Courses</span>
+            <div class="kpi-value accent-violet" id="kpi-courses">0</div>
+            <span class="kpi-sub" id="kpi-depts-sub">Across 0 departments</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Course Enrollments</span>
+            <div class="kpi-value accent-emerald" id="kpi-enrollments">0</div>
+            <span class="kpi-sub" id="kpi-avg-score">Avg score: 0%</span>
+          </article>
+        </section>
+
+        <!-- VIEW: OVERVIEW -->
+        <section class="view-panel" id="view-overview">
+          <div class="overview-grid">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h3>Department Breakdown</h3>
+                  <p>Aggregated via SQL LEFT JOIN &amp; GROUP BY</p>
+                </div>
+                <button type="button" class="link-btn" data-jump="departments">View all &rarr;</button>
+              </div>
+              <div class="dept-bars" id="overview-dept-bars"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h3>Recent Grade Records</h3>
+                  <p>Joined across students, courses &amp; departments</p>
+                </div>
+                <button type="button" class="link-btn" data-jump="enrollments">Manage &rarr;</button>
+              </div>
+              <div class="recent-list" id="overview-enrollments"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: STUDENTS -->
+        <section class="view-panel hidden" id="view-students">
+          <div class="panel">
+            <div class="panel-head wrap">
+              <div class="filters-row">
+                <select id="student-dept-filter" class="select-input">
+                  <option value="all">All Departments</option>
+                </select>
+                <select id="student-level-filter" class="select-input">
+                  <option value="all">All Levels</option>
+                  <option value="100">100 Level</option>
+                  <option value="200">200 Level</option>
+                  <option value="300">300 Level</option>
+                  <option value="400">400 Level</option>
+                </select>
+              </div>
+              <button type="button" class="btn-primary btn-sm" id="add-student-btn">+ Add Student</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Student / Matric No</th>
+                    <th>Department</th>
+                    <th>Level</th>
+                    <th>GPA</th>
+                    <th>Courses</th>
+                    <th>Status</th>
+                    <th class="align-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="students-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: COURSES -->
+        <section class="view-panel hidden" id="view-courses">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>Course Catalog</h3>
+                <p>Courses joined with department metadata and enrollment counts</p>
+              </div>
+              <button type="button" class="btn-primary btn-sm" id="add-course-btn">+ Add Course</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Course Title</th>
+                    <th>Department</th>
+                    <th>Credits</th>
+                    <th>Instructor</th>
+                    <th>Enrolled</th>
+                    <th class="align-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="courses-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: ENROLLMENTS -->
+        <section class="view-panel hidden" id="view-enrollments">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>Student Enrollments &amp; Grades</h3>
+                <p>4-table relational JOIN (enrollments &harr; students &harr; courses &harr; departments)</p>
+              </div>
+              <button type="button" class="btn-primary btn-sm" id="add-enrollment-btn">+ Enroll Student</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Course</th>
+                    <th>Semester</th>
+                    <th>Score</th>
+                    <th>Grade</th>
+                    <th class="align-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="enrollments-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: DEPARTMENTS -->
+        <section class="view-panel hidden" id="view-departments">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>Academic Departments</h3>
+                <p>Manage faculties, codes, and Heads of Department</p>
+              </div>
+              <button type="button" class="btn-primary btn-sm" id="add-dept-btn">+ Add Department</button>
+            </div>
+            <div class="dept-grid" id="departments-grid"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: STUDENT ================= -->
+  <div class="modal-backdrop hidden" id="student-modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="student-modal-title">Add Student</h3>
+        <button type="button" class="modal-close" data-close="student-modal">&times;</button>
+      </div>
+      <form id="student-form" class="form-stack">
+        <input type="hidden" id="student-id" />
+        <div class="field-row">
+          <div class="field">
+            <label for="student-matric">Matric No *</label>
+            <input type="text" id="student-matric" placeholder="TSU/FSC/CS/24/1050" required />
+          </div>
+          <div class="field">
+            <label for="student-name">Full Name *</label>
+            <input type="text" id="student-name" placeholder="Student full name" required />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="student-email">Email *</label>
+            <input type="email" id="student-email" placeholder="student@edupulse.edu" required />
+          </div>
+          <div class="field">
+            <label for="student-dept">Department *</label>
+            <select id="student-dept" required></select>
+          </div>
+        </div>
+        <div class="field-row three">
+          <div class="field">
+            <label for="student-level">Level</label>
+            <select id="student-level">
+              <option value="100">100</option>
+              <option value="200">200</option>
+              <option value="300">300</option>
+              <option value="400">400</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="student-gpa">GPA (0–5)</label>
+            <input type="number" id="student-gpa" min="0" max="5" step="0.01" value="3.50" />
+          </div>
+          <div class="field">
+            <label for="student-status">Status</label>
+            <select id="student-status">
+              <option value="active">Active</option>
+              <option value="probation">Probation</option>
+              <option value="graduated">Graduated</option>
+              <option value="deferred">Deferred</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close="student-modal">Cancel</button>
+          <button type="submit" class="btn-primary">Save Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: COURSE ================= -->
+  <div class="modal-backdrop hidden" id="course-modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="course-modal-title">Add Course</h3>
+        <button type="button" class="modal-close" data-close="course-modal">&times;</button>
+      </div>
+      <form id="course-form" class="form-stack">
+        <input type="hidden" id="course-id" />
+        <div class="field-row">
+          <div class="field">
+            <label for="course-code">Course Code *</label>
+            <input type="text" id="course-code" placeholder="CSC 401" required />
+          </div>
+          <div class="field">
+            <label for="course-credits">Credits</label>
+            <input type="number" id="course-credits" min="1" max="6" value="3" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="course-title">Course Title *</label>
+          <input type="text" id="course-title" placeholder="Software Architecture" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="course-dept">Department *</label>
+            <select id="course-dept" required></select>
+          </div>
+          <div class="field">
+            <label for="course-instructor">Instructor</label>
+            <input type="text" id="course-instructor" placeholder="Dr. Name" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close="course-modal">Cancel</button>
+          <button type="submit" class="btn-primary">Save Course</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: ENROLLMENT ================= -->
+  <div class="modal-backdrop hidden" id="enrollment-modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="enrollment-modal-title">Enroll Student in Course</h3>
+        <button type="button" class="modal-close" data-close="enrollment-modal">&times;</button>
+      </div>
+      <form id="enrollment-form" class="form-stack">
+        <input type="hidden" id="enrollment-id" />
+        <div class="field">
+          <label for="enroll-student">Student *</label>
+          <select id="enroll-student" required></select>
+        </div>
+        <div class="field">
+          <label for="enroll-course">Course *</label>
+          <select id="enroll-course" required></select>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="enroll-semester">Semester</label>
+            <input type="text" id="enroll-semester" value="2026 First Semester" required />
+          </div>
+          <div class="field">
+            <label for="enroll-score">Score (0–100)</label>
+            <input type="number" id="enroll-score" min="0" max="100" value="75" required />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close="enrollment-modal">Cancel</button>
+          <button type="submit" class="btn-primary">Save Enrollment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: DEPARTMENT ================= -->
+  <div class="modal-backdrop hidden" id="dept-modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Add Department</h3>
+        <button type="button" class="modal-close" data-close="dept-modal">&times;</button>
+      </div>
+      <form id="dept-form" class="form-stack">
+        <div class="field-row">
+          <div class="field">
+            <label for="dept-code">Code *</label>
+            <input type="text" id="dept-code" placeholder="CYB" maxlength="12" required />
+          </div>
+          <div class="field">
+            <label for="dept-name">Department Name *</label>
+            <input type="text" id="dept-name" placeholder="Cybersecurity" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="dept-hod">Head of Department (HOD)</label>
+          <input type="text" id="dept-hod" placeholder="Dr. A. Mohammed" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close="dept-modal">Cancel</button>
+          <button type="submit" class="btn-primary">Create Department</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
