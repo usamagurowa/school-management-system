@@ -545,4 +545,4 @@ if __name__ == "__main__":
     info = get_engine_info()
     print(f"EduPulse School Management System running at http://localhost:{port}")
     print(f"Active DB Engine: {info['engine'].upper()} ({info['database']})")
-    app.run(host="0.0.0.0", port=port, debug=True)
+    app.run(host="0.0.0.0", port=port, debug=False)
